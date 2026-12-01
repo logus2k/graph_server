@@ -11,14 +11,30 @@ name: graph_server
 
 services:
   arcadedb:
-    image: arcadedata/arcadedb:26.10.2
+    # 26.11.1 since 2026-12-01 (Cortex register #758): the newest release - Docker Hub's "latest" is a 26.12.1 development
+    # snapshot. Its images run as UID 1000 (the volumes must be owned so), its sparse-vector indexes keep per-index
+    # posting logs and float arrays a new page layout: a backup of the data and config volumes before the first start
+    # (~/backups/arcadedb-26.10.2-data-config-<date>.tgz on each machine), no way back without it
+    image: arcadedata/arcadedb:26.11.1
     container_name: graph-server-arcadedb
     environment:
       JAVA_OPTS: >-
-        -XX:+UseZGC -XX:+ZGenerational
         -Darcadedb.server.rootPassword=${ARCADEDB_PW:?set ARCADEDB_PW in compose/.env}
         -Darcadedb.server.restoreImportAllowLocalUrls=true
+      # The heap (Cortex register #758, 2026-12-01; ArcadeDB issues #12659, #9167): the image's generational ZGC sizes the
+      # heap against SoftMaxHeapSize, the ceiling by default, so under load it fills -Xmx and stays there whatever is
+      # live (measured here: 2.0 GB used, 5.8 GB committed after a day of searches). The soft limit at 60% of the ceiling
+      # is the maintainers' remedy (their measured default; a server setting in releases after 26.10.2). The collector
+      # flags only here: given in JAVA_OPTS too, they were passed twice. The page cache lives inside the heap (25% of it,
+      # 1.5 GB) and the queries' buffers take up to half of it (arcadedb.queryMaxHeapRAM, 3 GB by default).
       ARCADEDB_OPTS_MEMORY: "-Xms2G -Xmx6G"
+      ARCADEDB_OPTS_GC: "-XX:+UseZGC -XX:SoftMaxHeapSize=3600m"       # ZGC is generational by itself on JDK 24+: +ZGenerational is refused with a warning
+    # a cap, as the image's own sizing assumes one (it would take 75% of the whole machine otherwise): the 6 GB heap,
+    # the JVM's own memory and the files' pages (reclaimable) - never the machine's memory, whatever a load does
+    deploy:
+      resources:
+        limits:
+          memory: 8G
     ports:
       - "2490:2480"      # HTTP API + Studio (live instance owns 2480)
     # Every ArcadeDB folder on a NAMED volume: config holds server-users.jsonl (the root password) - an anonymous
