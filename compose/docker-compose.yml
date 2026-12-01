@@ -4,6 +4,11 @@
 # (reads bancoctt). 26.10.2 since 2026-11-04: its sparse-vector tombstones remove one posting, not the whole record
 # (Cortex register #320); 26.9.1 since 2026-10-02; was 26.7.2. Born as an isolated PoC for native dense+sparse
 # hybrid search (host port 2490; the noted stack's own ArcadeDB keeps 2480). ZGC, 2G-6G heap.
+# The project's own name: without it Compose names the project after this folder, "compose", the same as nine other
+# services' compose/ folders - each `up` called the others orphans, and `down` or --remove-orphans here would have
+# removed them (2026-12-01)
+name: graph_server
+
 services:
   arcadedb:
     image: arcadedata/arcadedb:26.10.2
@@ -37,10 +42,15 @@ services:
 
 volumes:
   graph_server_data:
+    name: compose_graph_server_data      # the volume as first created (project "compose"): its data kept
   graph_server_config:
+    name: compose_graph_server_config      # the volume as first created (project "compose"): its data kept
   graph_server_backups:
+    name: compose_graph_server_backups      # the volume as first created (project "compose"): its data kept
   graph_server_log:
+    name: compose_graph_server_log      # the volume as first created (project "compose"): its data kept
   graph_server_replication:
+    name: compose_graph_server_replication      # the volume as first created (project "compose"): its data kept
 
 networks:
   cortex-kb:
