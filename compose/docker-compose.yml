@@ -42,15 +42,10 @@ services:
 
 volumes:
   graph_server_data:
-    name: compose_graph_server_data      # the volume as first created (project "compose"): its data kept
   graph_server_config:
-    name: compose_graph_server_config      # the volume as first created (project "compose"): its data kept
   graph_server_backups:
-    name: compose_graph_server_backups      # the volume as first created (project "compose"): its data kept
   graph_server_log:
-    name: compose_graph_server_log      # the volume as first created (project "compose"): its data kept
   graph_server_replication:
-    name: compose_graph_server_replication      # the volume as first created (project "compose"): its data kept
 
 networks:
   cortex-kb:
