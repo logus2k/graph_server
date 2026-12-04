@@ -27,8 +27,13 @@ services:
       # is the maintainers' remedy (their measured default; a server setting in releases after 26.10.2). The collector
       # flags only here: given in JAVA_OPTS too, they were passed twice. The page cache lives inside the heap (25% of it,
       # 1.5 GB) and the queries' buffers take up to half of it (arcadedb.queryMaxHeapRAM, 3 GB by default).
-      ARCADEDB_OPTS_MEMORY: "-Xms2G -Xmx6G"
-      ARCADEDB_OPTS_GC: "-XX:+UseZGC -XX:SoftMaxHeapSize=3600m"       # ZGC is generational by itself on JDK 24+: +ZGenerational is refused with a warning
+      # Smaller (Cortex register #785, 2026-12-03, measured on the laptop): 0.6 GB live at idle and 2.3 GB under a search load held
+      # 4.8 GB - the 2 GB floor (-Xms), the heap grown to 3.6 GB and kept, ~1.2 GB outside it. A 512 MB floor, a 4 GB
+      # ceiling (page cache 1 GB), the soft limit at 2.5 GB, and what is unused given back after 60 s (ZUncommitDelay,
+      # 300 s by default). Measured: searches as fast (median 0.11 s), 2.0 GB after a load and a minute idle (4.8 before);
+      # an ingestion of 13,000 passages peaked at 2.4 GB used, 2.8 GB committed, 3.1 GB for the container, no memory error
+      ARCADEDB_OPTS_MEMORY: "-Xms512m -Xmx4G"
+      ARCADEDB_OPTS_GC: "-XX:+UseZGC -XX:SoftMaxHeapSize=2500m -XX:ZUncommitDelay=60"   # ZGC is generational by itself on JDK 24+: +ZGenerational is refused with a warning
     # a cap, as the image's own sizing assumes one (it would take 75% of the whole machine otherwise): the 6 GB heap,
     # the JVM's own memory and the files' pages (reclaimable) - never the machine's memory, whatever a load does
     deploy:
