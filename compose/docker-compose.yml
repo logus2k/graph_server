@@ -39,7 +39,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 8G
+          # 5 GB (Cortex register #790, 2026-12-04): the 4 GB heap, the JVM's own memory and what is left of Linux's
+          # cache of the database files - at 8 GB that cache alone held 3 GB inside the container
+          memory: 5G
     ports:
       - "2490:2480"      # HTTP API + Studio (live instance owns 2480)
     # Every ArcadeDB folder on a NAMED volume: config holds server-users.jsonl (the root password) - an anonymous
