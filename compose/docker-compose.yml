@@ -21,6 +21,10 @@ services:
       JAVA_OPTS: >-
         -Darcadedb.server.rootPassword=${ARCADEDB_PW:?set ARCADEDB_PW in compose/.env}
         -Darcadedb.server.restoreImportAllowLocalUrls=true
+      # The image's own ARCADEDB_JMX opens a JMX agent with no password and no TLS on 9999/9998, on every interface: whoever
+      # reaches the port from a container on this server's networks runs code inside the server (Cortex register #885,
+      # 2026-12-24; images from 26.12.1 no longer open it). Nothing here uses JMX.
+      ARCADEDB_JMX: "-Dcom.sun.management.jmxremote=false"
       # The heap (Cortex register #758, 2026-12-01; ArcadeDB issues #12659, #9167): the image's generational ZGC sizes the
       # heap against SoftMaxHeapSize, the ceiling by default, so under load it fills -Xmx and stays there whatever is
       # live (measured here: 2.0 GB used, 5.8 GB committed after a day of searches). The soft limit at 60% of the ceiling
@@ -43,7 +47,9 @@ services:
           # cache of the database files - at 8 GB that cache alone held 3 GB inside the container
           memory: 5G
     ports:
-      - "2490:2480"      # HTTP API + Studio (live instance owns 2480)
+      # on the host's own address only (Cortex register #886, 2026-12-24): the root login was answering on every interface of the host.
+      # The applications reach the server by its container name on 2480; the harness and devaikb use localhost:2490.
+      - "127.0.0.1:2490:2480"      # HTTP API + Studio (live instance owns 2480)
     # Every ArcadeDB folder on a NAMED volume: config holds server-users.jsonl (the root password) - an anonymous
     # volume there is discarded by `docker compose down`. restoreImportAllowLocalUrls: `restore database <name>
     # file:///home/arcadedb/backups/...` - Cortex imports a domain from its backups folder (cortex/kbase/transfer.py);
