@@ -36,8 +36,12 @@ services:
       # ceiling (page cache 1 GB), the soft limit at 2.5 GB, and what is unused given back after 60 s (ZUncommitDelay,
       # 300 s by default). Measured: searches as fast (median 0.11 s), 2.0 GB after a load and a minute idle (4.8 before);
       # an ingestion of 13,000 passages peaked at 2.4 GB used, 2.8 GB committed, 3.1 GB for the container, no memory error
-      ARCADEDB_OPTS_MEMORY: "-Xms512m -Xmx4G"
-      ARCADEDB_OPTS_GC: "-XX:+UseZGC -XX:SoftMaxHeapSize=2500m -XX:ZUncommitDelay=60"   # ZGC is generational by itself on JDK 24+: +ZGenerational is refused with a warning
+      # 8 GB since 2026-12-26 (Cortex register #898): with a second vector field on every passage (harrier beside bge-m3,
+      # ~244,000 passages) the 4 GB heap filled and stayed full - 2.2 GB of it 488,636 vectors in the vector cache, 1.1 GB
+      # the page cache - and searches failed with "Java heap space" (22 in 15 minutes under a question-set load). The
+      # soft limit kept at ~60% of the ceiling
+      ARCADEDB_OPTS_MEMORY: "-Xms512m -Xmx8G"
+      ARCADEDB_OPTS_GC: "-XX:+UseZGC -XX:SoftMaxHeapSize=5000m -XX:ZUncommitDelay=60"   # ZGC is generational by itself on JDK 24+: +ZGenerational is refused with a warning
     # a cap, as the image's own sizing assumes one (it would take 75% of the whole machine otherwise): the 6 GB heap,
     # the JVM's own memory and the files' pages (reclaimable) - never the machine's memory, whatever a load does
     deploy:
@@ -45,7 +49,8 @@ services:
         limits:
           # 5 GB (Cortex register #790, 2026-12-04): the 4 GB heap, the JVM's own memory and what is left of Linux's
           # cache of the database files - at 8 GB that cache alone held 3 GB inside the container
-          memory: 5G
+          # 10 GB since 2026-12-26 with the 8 GB heap (above)
+          memory: 10G
     ports:
       # on the host's own address only (Cortex register #886, 2026-12-24): the root login was answering on every interface of the host.
       # The applications reach the server by its container name on 2480; the harness and devaikb use localhost:2490.
