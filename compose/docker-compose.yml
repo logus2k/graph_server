@@ -40,8 +40,8 @@ services:
       # ~244,000 passages) the 4 GB heap filled and stayed full - 2.2 GB of it 488,636 vectors in the vector cache, 1.1 GB
       # the page cache - and searches failed with "Java heap space" (22 in 15 minutes under a question-set load). The
       # soft limit kept at ~60% of the ceiling
-      ARCADEDB_OPTS_MEMORY: "-Xms512m -Xmx8G"
-      ARCADEDB_OPTS_GC: "-XX:+UseZGC -XX:SoftMaxHeapSize=5000m -XX:ZUncommitDelay=60"   # ZGC is generational by itself on JDK 24+: +ZGenerational is refused with a warning
+      ARCADEDB_OPTS_MEMORY: "${ARCADEDB_OPTS_MEMORY:--Xms512m -Xmx8G}"          # a smaller machine sets its own in .env (the Intel laptop: 6 GB cap, 4.5 GB heap)
+      ARCADEDB_OPTS_GC: "${ARCADEDB_OPTS_GC:--XX:+UseZGC -XX:SoftMaxHeapSize=5000m -XX:ZUncommitDelay=60}"   # ZGC is generational by itself on JDK 24+: +ZGenerational is refused with a warning
     # a cap, as the image's own sizing assumes one (it would take 75% of the whole machine otherwise): the 6 GB heap,
     # the JVM's own memory and the files' pages (reclaimable) - never the machine's memory, whatever a load does
     deploy:
@@ -50,7 +50,7 @@ services:
           # 5 GB (Cortex register #790, 2026-12-04): the 4 GB heap, the JVM's own memory and what is left of Linux's
           # cache of the database files - at 8 GB that cache alone held 3 GB inside the container
           # 10 GB since 2026-12-26 with the 8 GB heap (above)
-          memory: 10G
+          memory: ${ARCADEDB_MEMORY:-10G}
     ports:
       # on the host's own address only (Cortex register #886, 2026-12-24): the root login was answering on every interface of the host.
       # The applications reach the server by its container name on 2480; the harness and devaikb use localhost:2490.
