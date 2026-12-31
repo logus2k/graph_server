@@ -15,12 +15,18 @@ services:
     # snapshot. Its images run as UID 1000 (the volumes must be owned so), its sparse-vector indexes keep per-index
     # posting logs and float arrays a new page layout: a backup of the data and config volumes before the first start
     # (~/backups/arcadedb-26.10.2-data-config-<date>.tgz on each machine), no way back without it
-    image: arcadedata/arcadedb:26.11.1
+    # 26.12.1 since 2026-12-31 (Cortex register #955): a count or list over passages reads half the memory it did. When
+    # the heap runs out it ENDS the server (26.11.1 failed the request): `restart` below brings it back
+    image: arcadedata/arcadedb:26.12.1
     container_name: graph-server-arcadedb
     environment:
       JAVA_OPTS: >-
         -Darcadedb.server.rootPassword=${ARCADEDB_PW:?set ARCADEDB_PW in compose/.env}
         -Darcadedb.server.restoreImportAllowLocalUrls=true
+        -Darcadedb.serializer.fixedWidthFloatArrays=false
+      # fixedWidthFloatArrays=false: the way back. 26.12.1 writes number lists in a form 26.8.1 to 26.11.1 cannot open;
+      # with this set BEFORE it first opens a database, 26.11.1 opens that database again (tried 2026-12-30). Remove it
+      # only once nobody will go back: what is written after that is one-way.
       # The image's own ARCADEDB_JMX opens a JMX agent with no password and no TLS on 9999/9998, on every interface: whoever
       # reaches the port from a container on this server's networks runs code inside the server (Cortex register #885,
       # 2026-12-24; images from 26.12.1 no longer open it). Nothing here uses JMX.
@@ -40,8 +46,16 @@ services:
       # ~244,000 passages) the 4 GB heap filled and stayed full - 2.2 GB of it 488,636 vectors in the vector cache, 1.1 GB
       # the page cache - and searches failed with "Java heap space" (22 in 15 minutes under a question-set load). The
       # soft limit kept at ~60% of the ceiling
-      ARCADEDB_OPTS_MEMORY: "${ARCADEDB_OPTS_MEMORY:--Xms512m -Xmx8G}"          # a smaller machine sets its own in .env (the Intel laptop: 6 GB cap, 4.5 GB heap)
-      ARCADEDB_OPTS_GC: "${ARCADEDB_OPTS_GC:--XX:+UseZGC -XX:SoftMaxHeapSize=5000m -XX:ZUncommitDelay=60}"   # ZGC is generational by itself on JDK 24+: +ZGenerational is refused with a warning
+      # 12 GB since 2026-12-30 (Cortex register #953, the owner): the server keeps every vector of an index it has
+      # searched on the heap (its search cache, no total over the indexes) and its page cache there too (a quarter of
+      # the heap). With Nemotron's 2,048-number vectors (213,000 passages) and bge-m3's the heap stood at 6.6 GB of 8
+      # once every domain had been searched, between 6.7 and 8.2 GB through the night of 2026-12-29, and searches
+      # failed with "Java heap space" at 02:30 until a restart. bge-m3's passage indexes were dropped the same day
+      # (4.8 GB after). The soft limit kept at ~60% of the ceiling
+      # A smaller machine sets its own three values (ARCADEDB_HEAP, ARCADEDB_HEAP_SOFT, and ARCADEDB_MEMORY for the cap
+      # below): cortex/deploy/gpu/intel.yml does, for the laptop
+      ARCADEDB_OPTS_MEMORY: "-Xms512m -Xmx${ARCADEDB_HEAP:-12G}"
+      ARCADEDB_OPTS_GC: "-XX:+UseZGC -XX:SoftMaxHeapSize=${ARCADEDB_HEAP_SOFT:-7500m} -XX:ZUncommitDelay=60"   # ZGC is generational by itself on JDK 24+: +ZGenerational is refused with a warning
     # a cap, as the image's own sizing assumes one (it would take 75% of the whole machine otherwise): the 6 GB heap,
     # the JVM's own memory and the files' pages (reclaimable) - never the machine's memory, whatever a load does
     deploy:
@@ -49,8 +63,8 @@ services:
         limits:
           # 5 GB (Cortex register #790, 2026-12-04): the 4 GB heap, the JVM's own memory and what is left of Linux's
           # cache of the database files - at 8 GB that cache alone held 3 GB inside the container
-          # 10 GB since 2026-12-26 with the 8 GB heap (above)
-          memory: ${ARCADEDB_MEMORY:-10G}
+          # 14 GB since 2026-12-30 with the 12 GB heap (above); 10 GB from 2026-12-26 with the 8 GB one
+          memory: ${ARCADEDB_MEMORY:-14G}
     ports:
       # on the host's own address only (Cortex register #886, 2026-12-24): the root login was answering on every interface of the host.
       # The applications reach the server by its container name on 2480; the harness and devaikb use localhost:2490.
